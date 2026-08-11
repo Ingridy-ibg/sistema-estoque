@@ -12,11 +12,19 @@ import { PrismaClient } from '../src/generated/prisma/client';
  *
  * Para apontar para outro banco (produção, por exemplo), sobrescreva a
  * DATABASE_URL na mesma linha.
+ *
+ * ADMIN_OCULTO="true" marca a conta como de manutenção: ela entra no sistema
+ * normalmente, mas não aparece em nenhuma listagem de usuários — nem para
+ * outros admins. Este script é a única forma de criar uma conta assim; a API
+ * não expõe a flag. O nome dela continua aparecendo no histórico de
+ * movimentações que ela registrar, de propósito: o histórico é registro de
+ * estoque e não deve mentir sobre quem mexeu.
  */
 async function main() {
   const email = process.env.ADMIN_EMAIL;
   const senha = process.env.ADMIN_SENHA;
   const nome = process.env.ADMIN_NOME ?? 'Admin';
+  const oculto = process.env.ADMIN_OCULTO === 'true';
 
   if (!email || !senha) {
     console.error('Defina ADMIN_EMAIL e ADMIN_SENHA antes de rodar este script.');
@@ -41,9 +49,9 @@ async function main() {
 
     const usuario = await prisma.usuarios.upsert({
       where: { email },
-      update: { senha_hash, papel: 'admin', ativo: true },
-      create: { nome, email, senha_hash, papel: 'admin' },
-      select: { id: true, nome: true, email: true, papel: true },
+      update: { senha_hash, papel: 'admin', ativo: true, oculto },
+      create: { nome, email, senha_hash, papel: 'admin', oculto },
+      select: { id: true, nome: true, email: true, papel: true, oculto: true },
     });
 
     console.log('Admin pronto:', usuario);

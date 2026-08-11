@@ -50,5 +50,9 @@ model usuarios {
   senha_hash    String
   papel         String          @default("operador") @db.VarChar(20)
   ativo         Boolean         @default(true)
+  /// Conta de manutenção: entra normalmente, mas não aparece em nenhuma
+  /// listagem de gestão de usuários — nem para outros admins. Só pode ser
+  /// criada pelo script scripts/criar-admin.ts, nunca pela API.
+  oculto        Boolean         @default(false)
   movimentacoes movimentacoes[]
 }

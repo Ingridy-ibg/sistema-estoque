@@ -31,7 +31,7 @@ export class UsuariosService {
     }
 
     async findAll(pagina = 1, porPagina = PADRAO_POR_PAGINA){
-        const where = { ativo: true };
+        const where = { ativo: true, oculto: false };
         const total = await this.prisma.usuarios.count({ where });
         const { skip, take, ...paginacao } = calcularPaginacao(total, pagina, porPagina);
 
@@ -48,7 +48,7 @@ export class UsuariosService {
 
     listarParaSelecao(){
         return this.prisma.usuarios.findMany({
-            where: { ativo: true },
+            where: { ativo: true, oculto: false },
             orderBy: { nome: 'asc' },
             select: { id: true, nome: true, email: true },
         });
@@ -60,7 +60,7 @@ export class UsuariosService {
     }
 
     const usuario = await this.prisma.usuarios.findUnique({ where: { id } });
-    if (!usuario || !usuario.ativo) {
+    if (!usuario || !usuario.ativo || usuario.oculto) {
         throw new NotFoundException(`Usuário ${id} não existe`);
     }
 
@@ -73,7 +73,7 @@ export class UsuariosService {
 
     findInativos() {
   return this.prisma.usuarios.findMany({
-    where: { ativo: false },
+    where: { ativo: false, oculto: false },
     orderBy: { nome: 'asc' },
     select: { id: true, nome: true, email: true },
   });
@@ -82,7 +82,7 @@ export class UsuariosService {
 async reativar(id: number) {
   const usuario = await this.prisma.usuarios.findUnique({ where: { id } });
 
-  if (!usuario) {
+  if (!usuario || usuario.oculto) {
     throw new NotFoundException(`Usuário ${id} não existe`);
   }
 
@@ -111,7 +111,9 @@ private async definirNovaSenha(id: number, senhaNova: string) {
 async redefinirSenha(id: number, senhaNova: string, usuarioLogadoId: number) {
  const usuario = await this.prisma.usuarios.findUnique({ where: { id } });
 
-  if (!usuario || !usuario.ativo) {
+  // Conta oculta responde como inexistente: sem isso, um admin que adivinhasse
+  // o id poderia trocar a senha dela e tomar o acesso.
+  if (!usuario || !usuario.ativo || usuario.oculto) {
     throw new NotFoundException(`Usuário ${id} não existe`);
   }
 
