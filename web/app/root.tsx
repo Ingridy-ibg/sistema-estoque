@@ -8,6 +8,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { Marca } from "./components/marca";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -19,16 +20,17 @@ export const links: Route.LinksFunction = () => [
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
+    href: "https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap",
   },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Estoque</title>
         <Meta />
         <Links />
       </head>
@@ -46,34 +48,40 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
+  let titulo = "Não foi possível abrir esta tela";
+  let detalhe = "Recarregue a página. Se continuar, verifique sua conexão e tente mais tarde.";
+  let pilha: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
+    if (error.status === 404) {
+      titulo = "Página não encontrada";
+      detalhe = "O endereço pode ter mudado ou estar incompleto.";
+    }
+  } else if (error instanceof Error) {
+    if (error.message) detalhe = error.message;
+    if (import.meta.env.DEV) pilha = error.stack;
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
-          <code>{stack}</code>
+    <main className="tela-cheia">
+      <h1>{titulo}</h1>
+      <p>{detalhe}</p>
+      {/* <a> em vez de <Link>: recarrega tudo e descarta o estado com erro */}
+      <a href="/" className="botao-primario">Ir para o início</a>
+      {pilha && (
+        <pre>
+          <code>{pilha}</code>
         </pre>
       )}
     </main>
   );
 }
 
-export function HydrateFallback(){
-  return <div style = {{ padding: 40 }}> Carregando...</div>;
+export function HydrateFallback() {
+  return (
+    <main className="tela-cheia" role="status">
+      <Marca />
+      <p>Carregando...</p>
+    </main>
+  );
 }

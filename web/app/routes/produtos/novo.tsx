@@ -35,10 +35,8 @@ export default function NovoProduto() {
   const { categorias } = useLoaderData<typeof clientLoader>();
   const actionData = useActionData<typeof clientAction>();
   return (
-    <div>
-      <div className="cabecalho-pagina">
-        <h1>Novo produto</h1>
-      </div>
+    <div className="pagina">
+      <h1>Novo produto</h1>
       <ProdutoForm categorias={categorias} erro={actionData?.erro} />
     </div>
   );

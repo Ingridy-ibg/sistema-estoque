@@ -21,13 +21,14 @@ Aplicação full stack para controle de estoque de pequenos negócios: cadastro 
 
 ## ✨ Funcionalidades
 
-- **Dashboard** com o valor total do estoque, produtos abaixo do mínimo e as últimas movimentações.
+- **Início** com os produtos que precisam de reposição, quanto falta em cada um e um atalho para repor, além do valor total do estoque e das últimas movimentações.
+- **Régua de nível**: uma barra com o estoque mínimo marcado no meio mostra de relance quais produtos estão baixos.
 - **Produtos**: cadastro com preço de custo/venda, unidade de medida e estoque mínimo; busca por nome, filtro por categoria e por "em falta"; exclusão lógica com tela para reativar.
-- **Movimentações**: entradas e saídas que atualizam o saldo automaticamente, com histórico filtrável por produto, tipo e período (hoje, 7 dias, 30 dias).
+- **Movimentações**: entradas e saídas com previsão do saldo antes de registrar e atualização automática do estoque, com histórico filtrável por produto, tipo e período (hoje, 7 dias, 30 dias).
 - **Categorias** para organizar os produtos.
 - **Usuários** com papéis `admin` e `operador`: só administradores criam, desativam, reativam e redefinem senhas; qualquer usuário troca a própria senha.
 - **Autenticação JWT** com rotas protegidas na API e no front-end.
-- **Layout responsivo**, utilizável no celular.
+- **Tema claro e escuro**, conforme a preferência do aparelho, e **layout responsivo**, utilizável no celular.
 
 ## 🧠 Decisões técnicas que valem destaque
 
@@ -71,11 +72,11 @@ sistema-estoque/
 │   └── app/
 │       ├── routes/       # telas, com dados carregados via clientLoader
 │       ├── components/
-│       └── lib/          # cliente HTTP e sessão
+│       └── lib/          # cliente HTTP, sessão e cálculos de estoque
 └── docker-compose.yml    # PostgreSQL para desenvolvimento
 ```
 
-A API segue a arquitetura modular do NestJS (um módulo por domínio, com controller, service e DTOs). O front-end usa os `clientLoader`s do React Router para buscar os dados de cada rota, com requisições em paralelo (`Promise.all`) no dashboard.
+A API segue a arquitetura modular do NestJS (um módulo por domínio, com controller, service e DTOs). O front-end usa os `clientLoader`s do React Router para buscar os dados de cada rota, com requisições em paralelo (`Promise.all`) no início.
 
 ### Modelo de dados
 
@@ -158,6 +159,12 @@ Acesse `http://localhost:5173` e entre com o administrador criado no passo anter
 ```bash
 cd api
 npm test
+```
+
+```bash
+cd web
+npm test            # cálculos da régua, da quantidade e do saldo previsto
+npm run typecheck
 ```
 
 ## 🔌 Principais endpoints

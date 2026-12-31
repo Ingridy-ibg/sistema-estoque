@@ -85,7 +85,7 @@ export class ProdutosService {
   return this.prisma.produtos.findMany({
     where: { ativo: true },
     orderBy: { nome: 'asc' },
-    select: { id: true, nome: true, unidade_medida: true, quantidade_atual: true },
+    select: { id: true, nome: true, unidade_medida: true, quantidade_atual: true, quantidade_minima: true },
   });
 }
 
@@ -148,7 +148,7 @@ export class ProdutosService {
     const { skip, take, ...paginacao } = calcularPaginacao(total, pagina, porPagina);
 
     const produtos = await this.prisma.$queryRaw`
-    SELECT id, nome, quantidade_atual, quantidade_minima
+    SELECT id, nome, unidade_medida, quantidade_atual, quantidade_minima
     FROM produtos
     WHERE ativo = true AND quantidade_atual < quantidade_minima
     ORDER BY nome

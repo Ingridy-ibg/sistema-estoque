@@ -1,7 +1,13 @@
 import { Link, useLoaderData } from "react-router";
 import { apiFetch } from "../lib/api-client";
 import type { Route } from "./+types/dashboard";
+import { Icone } from "../components/icone";
+import { ListaVazia } from "../components/lista-vazia";
 import { Paginacao } from "../components/paginacao";
+import { Regua } from "../components/regua";
+import { TipoMovimentacao } from "../components/tipo-movimentacao";
+import { quantoFalta } from "../lib/estoque";
+import { dataHora, moeda, quantidade } from "../lib/formato";
 
 type Pagina<Chave extends string, Item> = {
   [K in Chave]: Item[];
@@ -14,6 +20,7 @@ type Pagina<Chave extends string, Item> = {
 interface ProdutoEmFalta {
   id: number;
   nome: string;
+  unidade_medida: string;
   quantidade_atual: string;
   quantidade_minima: string;
 }
@@ -33,10 +40,12 @@ const POR_PAGINA = 5;
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const paginaFalta = new URL(request.url).searchParams.get("pagina_falta") ?? "1";
 
-  const [emFalta, valorTotal, movimentacoes] = await Promise.all([
+  const [emFalta, valorTotal, movimentacoes, produtos] = await Promise.all([
     apiFetch(`/produtos/em-falta?pagina=${paginaFalta}&por_pagina=${POR_PAGINA}`),
     apiFetch("/produtos/valor-total"),
     apiFetch(`/movimentacoes?limite=${POR_PAGINA}`),
+    // só interessa o total de produtos cadastrados
+    apiFetch("/produtos?por_pagina=1"),
   ]);
 
   return {
@@ -44,131 +53,134 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
     valorTotal: valorTotal as { valor_total: string | null },
     // sem paginação aqui: só as últimas movimentações
     ultimasMovimentacoes: (movimentacoes as Pagina<"movimentacoes", Movimentacao>).movimentacoes,
+    totalProdutos: (produtos as { total: number }).total,
   };
 }
 
 export default function Dashboard() {
-  const { emFalta, valorTotal, ultimasMovimentacoes } = useLoaderData<typeof clientLoader>();
+  const { emFalta, valorTotal, ultimasMovimentacoes, totalProdutos } =
+    useLoaderData<typeof clientLoader>();
 
   return (
-    <div>
-
-
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" as const }}>
-        <div className="cartao" style={{ flex: "1 1 220px" }}>
-          <div style={{ color: "var(--text-muted)", fontSize: 14 }}>Valor total em estoque:</div>
-          <div style={{ fontSize: 28, marginTop: 4 }}>
-            R$ {valorTotal.valor_total ?? "0,00"}
-          </div>
+    <div className="pagina">
+      <div className="cabecalho-pagina">
+        <h1>Início</h1>
+        <div>
+          <Link to="/movimentacoes/nova?tipo=saida" className="botao-secundario">
+            <Icone nome="saida" />Registrar saída
+          </Link>
+          <Link to="/movimentacoes/nova?tipo=entrada" className="botao-primario">
+            <Icone nome="entrada" />Registrar entrada
+          </Link>
         </div>
+      </div>
 
-        <div
-          className="cartao"
-          style={{
-            flex: "1 1 220px",
-            background: emFalta.total > 0 ? "var(--danger-bg)" : "var(--positive-card)",
-            color: emFalta.total > 0 ? "var(--danger-text)" : "inherit",
-          }}
+      {totalProdutos === 0 ? (
+        <ListaVazia
+          titulo="Ainda não há produtos"
+          explicacao="Cadastre o primeiro para começar a controlar o estoque."
         >
-          <div style={{ fontSize: 14, opacity: 0.8 }}>Produtos em falta:</div>
-          <div style={{ fontSize: 28, marginTop: 4 }}>{emFalta.total}</div>
-        </div>
-      </div>
-
-      <div className="cabecalho-secao">
-        <h2>Produtos que precisam de reposição</h2>
-      </div>
-      {emFalta.total === 0 ? (
-        <p className="vazio">Nenhum produto abaixo do mínimo.</p>
+          <Link to="/produtos/novo" className="botao-primario">
+            <Icone nome="mais" />Novo produto
+          </Link>
+        </ListaVazia>
+      ) : emFalta.total === 0 ? (
+        <ListaVazia
+          titulo="Todos os produtos estão com estoque em dia"
+          explicacao="Quando algum ficar abaixo do mínimo, ele aparece aqui."
+        />
       ) : (
-        <table>
-       
-          <colgroup>
-            <col style={{ width: "40%" }} />
-            <col style={{ width: "15%" }} />
-            <col style={{ width: "15%" }} />
-            <col style={{ width: "30%" }} />
-          </colgroup>
+        <section className="cartao cartao-tabela">
+          <div className="cabecalho-secao">
+            <h2>
+              {emFalta.total === 1
+                ? "1 produto precisa de reposição"
+                : `${emFalta.total} produtos precisam de reposição`}
+            </h2>
+            <span className="legenda-marca">Marca do estoque mínimo</span>
+          </div>
 
-          <thead>
-            <tr>
-              <th>Produto</th>
-              <th className="numero">Atual</th>
-              <th className="numero">Mínimo</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
+          <ul className="reposicao">
             {emFalta.produtos.map((p) => (
-              <tr key={p.id}>
-                <td className="principal">{p.nome}</td>
-                <td className="numero" data-rotulo="Atual">{p.quantidade_atual}</td>
-                <td className="numero" data-rotulo="Mínimo">{p.quantidade_minima}</td>
-                <td className="acoes">
-                  <div>
-                    <Link
-                      to={`/movimentacoes/nova?produto_id=${p.id}`}
-                      className="botao-secundario"
-                      style={{
-                        color: "var(--accent-bg)",
-                        borderColor: "var(--accent-bg)",
-                        background: "transparent",
-                        fontSize: 13,
-                        padding: "6px 12px",
-                      }}
-                    >
-                      registrar entrada
-                    </Link>
-                  </div>
-                </td>
-              </tr>
+              <li key={p.id}>
+                <div>
+                  <h3>{p.nome}</h3>
+                  <span className="texto-baixo">
+                    Faltam {quantidade(quantoFalta(p.quantidade_atual, p.quantidade_minima))} para
+                    o mínimo
+                  </span>
+                </div>
+                <Regua saldo={p.quantidade_atual} minimo={p.quantidade_minima} />
+                <div className="numero">
+                  <span className="saldo-destaque">{quantidade(p.quantidade_atual)}</span>{" "}
+                  <span className="texto-suave">{p.unidade_medida}</span>
+                  <span className="detalhe">mínimo {quantidade(p.quantidade_minima)}</span>
+                </div>
+                <Link
+                  to={`/movimentacoes/nova?produto_id=${p.id}&tipo=entrada`}
+                  className="botao-secundario"
+                  aria-label={`Repor ${p.nome}`}
+                >
+                  Repor
+                </Link>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+        </section>
       )}
 
       <Paginacao
         pagina={emFalta.pagina}
         totalPaginas={emFalta.totalPaginas}
         total={emFalta.total}
-        rotulo="produtos"
+        rotulo="produtos em falta"
         param="pagina_falta"
       />
 
-      <div className="cabecalho-secao">
-        <h2>Últimas movimentações</h2>
-        <Link to="/movimentacoes" className="link-acao">ver histórico</Link>
+      <div className="lado-a-lado">
+        <section className="cartao cartao-tabela principal-lado">
+          <div className="cabecalho-secao">
+            <h2>Últimas movimentações</h2>
+            <Link to="/movimentacoes" className="link">Ver histórico</Link>
+          </div>
+          {ultimasMovimentacoes.length === 0 ? (
+            <ListaVazia titulo="Nenhuma movimentação registrada" />
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Produto</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col" className="numero">Quantidade</th>
+                  <th scope="col">Quando</th>
+                  <th scope="col">Quem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ultimasMovimentacoes.map((m) => (
+                  <tr key={m.id}>
+                    <td className="principal">{m.produtos.nome}</td>
+                    <td data-rotulo="Tipo"><TipoMovimentacao tipo={m.tipo} /></td>
+                    <td className="numero" data-rotulo="Quantidade">
+                      {quantidade(m.quantidade)} {m.produtos.unidade_medida}
+                    </td>
+                    <td data-rotulo="Quando">{dataHora(m.criado_em)}</td>
+                    <td data-rotulo="Quem">{m.usuarios.nome}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section className="cartao valor-estoque apoio-lado">
+          <h2>Valor em estoque</h2>
+          <strong>{moeda(valorTotal.valor_total ?? 0)}</strong>
+          <p>
+            {totalProdutos} {totalProdutos === 1 ? "produto cadastrado" : "produtos cadastrados"}
+          </p>
+        </section>
       </div>
-      {ultimasMovimentacoes.length === 0 ? (
-        <p className="vazio">Nenhuma movimentação registrada ainda.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Produto</th>
-              <th>Tipo</th>
-              <th className="numero">Quantidade</th>
-              <th>Usuário</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ultimasMovimentacoes.map((m) => (
-              <tr key={m.id}>
-                <td data-rotulo="Data">{new Date(m.criado_em).toLocaleString("pt-BR")}</td>
-                <td data-rotulo="Produto">{m.produtos.nome}</td>
-                <td data-rotulo="Tipo">{m.tipo === "entrada" ? "Entrada" : "Saída"}</td>
-                <td className="numero" data-rotulo="Quantidade">
-                  <span>
-                    {m.quantidade} <span className="unidade">{m.produtos.unidade_medida}</span>
-                  </span>
-                </td>
-                <td data-rotulo="Usuário">{m.usuarios.nome}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
     </div>
   );
 }

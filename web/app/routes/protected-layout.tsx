@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Outlet, redirect, NavLink } from "react-router";
+import { Icone } from "../components/icone";
+import { Marca } from "../components/marca";
 import { getToken, clearToken, getPapel } from "../lib/session";
 
 export async function clientLoader() {
@@ -53,12 +55,11 @@ export default function ProtectedLayout (){
     }
   }, [menuAberto]);
 
-    return (
-        <div>
-
-        <header className="cabecalho-app">
+  return (
+    <div className="app">
+      <header className="cabecalho-app">
         <div className="cabecalho-app-topo">
-          <span className="marca">Estoque</span>
+          <Marca />
 
           {/* só aparece no mobile; no desktop o menu fica sempre visível */}
           <button
@@ -70,9 +71,7 @@ export default function ProtectedLayout (){
             aria-controls="menu-lateral"
             onClick={() => setMenuAberto(true)}
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            </svg>
+            <Icone nome="menu" tamanho={24} />
           </button>
         </div>
 
@@ -85,51 +84,64 @@ export default function ProtectedLayout (){
         />
 
         <div id="menu-lateral" className={menuAberto ? "menu aberto" : "menu"}>
-            <div className="menu-topo">
-              <span className="marca">Menu</span>
-              <button
-                type="button"
-                ref={botaoFecharRef}
-                className="botao-fechar-menu"
-                aria-label="Fechar menu"
-                onClick={fecharMenu}
-              >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-            </div>
+          <div className="menu-topo">
+            <span>Menu</span>
+            <button
+              type="button"
+              ref={botaoFecharRef}
+              className="botao-fechar-menu"
+              aria-label="Fechar menu"
+              onClick={fecharMenu}
+            >
+              <Icone nome="fechar" tamanho={24} />
+            </button>
+          </div>
 
-            <nav className="menu-principal">
-              <NavLink to="/" end className={classeLink} onClick={fecharMenu}>Início</NavLink>
-              <NavLink to="/categorias" className={classeLink} onClick={fecharMenu}>Categorias</NavLink>
-              <NavLink to="/produtos" className={classeLink} onClick={fecharMenu}>Produtos</NavLink>
-              <NavLink to="/movimentacoes" end className={classeLink} onClick={fecharMenu}>Histórico</NavLink>
-              <NavLink to="/movimentacoes/nova" className={classeLink} onClick={fecharMenu}>Nova movimentação</NavLink>
-            </nav>
+          {/* sem `end`, as telas internas (/produtos/novo, /movimentacoes/nova)
+              também destacam a seção a que pertencem */}
+          <nav className="menu-principal" aria-label="Menu principal">
+            <NavLink to="/" end className={classeLink} onClick={fecharMenu}>
+              <Icone nome="inicio" />Início
+            </NavLink>
+            <NavLink to="/produtos" className={classeLink} onClick={fecharMenu}>
+              <Icone nome="produtos" />Produtos
+            </NavLink>
+            <NavLink to="/categorias" className={classeLink} onClick={fecharMenu}>
+              <Icone nome="categorias" />Categorias
+            </NavLink>
+            <NavLink to="/movimentacoes" className={classeLink} onClick={fecharMenu}>
+              <Icone nome="historico" />Histórico
+            </NavLink>
+          </nav>
 
-            <div className="menu-conta">
-              {ehAdmin && <NavLink to="/usuarios" className={classeLink} onClick={fecharMenu}>Usuários</NavLink>}
+          <nav className="menu-conta" aria-label="Conta">
+            {ehAdmin && (
+              <NavLink to="/usuarios" className={classeLink} onClick={fecharMenu}>
+                <Icone nome="usuarios" />Usuários
+              </NavLink>
+            )}
 
-              <NavLink to="/minha-senha" className={classeLink} onClick={fecharMenu}>Minha senha</NavLink>
+            <NavLink to="/minha-senha" className={classeLink} onClick={fecharMenu}>
+              <Icone nome="senha" />Minha senha
+            </NavLink>
 
-              <button
-                className="botao-sair"
-                onClick={() => {
-                  clearToken();
-                  window.location.href = "/login";
-                }}
-              >
-                Sair
-              </button>
-            </div>
+            <button
+              type="button"
+              className="link-nav"
+              onClick={() => {
+                clearToken();
+                window.location.href = "/login";
+              }}
+            >
+              <Icone nome="sair" />Sair
+            </button>
+          </nav>
         </div>
-
       </header>
 
-            <main className="conteudo">
-                <Outlet />
-            </main>
-        </div>
-    );
+      <main className="conteudo">
+        <Outlet />
+      </main>
+    </div>
+  );
 }

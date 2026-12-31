@@ -10,14 +10,6 @@ interface PaginacaoProps {
   param?: string;
 }
 
-// o padding existe para dar área de toque no mobile — as setas sozinhas
-// ficam bem abaixo do alvo confortável
-const estiloBase = {
-  fontSize: 16,
-  textDecoration: "none",
-  padding: "8px 16px",
-};
-
 export function Paginacao({ pagina, totalPaginas, total, rotulo, param = "pagina" }: PaginacaoProps) {
   const [searchParams] = useSearchParams();
 
@@ -29,27 +21,22 @@ export function Paginacao({ pagina, totalPaginas, total, rotulo, param = "pagina
     return { search: `?${params.toString()}` };
   };
 
+  const passo = (texto: string, destino: number, disponivel: boolean) =>
+    disponivel ? (
+      <Link to={linkPara(destino)} className="botao-secundario">{texto}</Link>
+    ) : (
+      <span className="botao-secundario indisponivel" aria-disabled="true">{texto}</span>
+    );
+
   return (
-    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12, marginTop: 20 }}>
-      {pagina <= 1 ? (
-        <span style={{ ...estiloBase, color: "var(--text-muted)" }}>←</span>
-      ) : (
-        <Link to={linkPara(pagina - 1)} style={{ ...estiloBase, color: "var(--link)" }}>
-          ←
-        </Link>
-      )}
-
-      <span style={{ fontSize: 14, color: "var(--text-muted)" }}>
-         {pagina} / {totalPaginas}
+    <nav className="paginacao" aria-label={`Páginas de ${rotulo}`}>
+      <span className="texto-suave">
+        {total} {rotulo}, página {pagina} de {totalPaginas}
       </span>
-
-      {pagina >= totalPaginas ? (
-        <span style={{ ...estiloBase, color: "var(--text-muted)" }}>→</span>
-      ) : (
-        <Link to={linkPara(pagina + 1)} style={{ ...estiloBase, color: "var(--link)" }}>
-          →
-        </Link>
-      )}
-    </div>
+      <div>
+        {passo("Anterior", pagina - 1, pagina > 1)}
+        {passo("Próxima", pagina + 1, pagina < totalPaginas)}
+      </div>
+    </nav>
   );
 }

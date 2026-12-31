@@ -1,7 +1,12 @@
 import { Link, useLoaderData, useSubmit, Form } from "react-router";
 import { apiFetch } from "../../lib/api-client";
 import type { Route } from "./+types/historico";
+import { useCamposDaUrl } from "../../lib/filtros";
+import { dataHora, quantidade } from "../../lib/formato";
+import { Icone } from "../../components/icone";
+import { ListaVazia } from "../../components/lista-vazia";
 import { Paginacao } from "../../components/paginacao";
+import { TipoMovimentacao } from "../../components/tipo-movimentacao";
 
 interface Movimentacao {
   id: number;
@@ -59,18 +64,20 @@ export default function Historico() {
   const { movimentacoes, total, pagina, totalPaginas, produtos, produtoId, periodo, tipo } =
     useLoaderData<typeof clientLoader>();
   const submit = useSubmit();
+  const filtrosRef = useCamposDaUrl({ produto_id: produtoId, tipo, periodo });
+  const temFiltro = Boolean(produtoId || tipo || periodo !== "todos");
 
   return (
-    <div>
+    <div className="pagina">
       <div className="cabecalho-pagina">
-        <h1>Histórico de movimentações</h1>
+        <h1>Histórico</h1>
         <Link to="/movimentacoes/nova" className="botao-primario">
-          + Nova movimentação
+          <Icone nome="mais" />Nova movimentação
         </Link>
       </div>
 
-      <div className="barra-filtros">
-        <Form method="get" onChange={(e) => submit(e.currentTarget)}>
+      <div className="filtros">
+        <Form method="get" ref={filtrosRef} onChange={(e) => submit(e.currentTarget)}>
           <input type="hidden" name="pagina" value="1" />
 
           <select
@@ -100,65 +107,78 @@ export default function Historico() {
             <option value="hoje">Hoje</option>
             <option value="semana">Últimos 7 dias</option>
             <option value="mes">Últimos 30 dias</option>
-            <option value="todos">Todos</option>
+            <option value="todos">Todo o período</option>
           </select>
         </Form>
       </div>
 
-      {total > 0 && (
-        <p className="resumo">
+      {movimentacoes.length === 0 ? (
+        temFiltro ? (
+          <ListaVazia
+            titulo={
+              periodo === "hoje" && !produtoId && !tipo
+                ? "Nenhuma movimentação hoje"
+                : "Nenhuma movimentação com esses filtros"
+            }
+          >
+            <Link to="/movimentacoes?periodo=todos" className="botao-secundario">
+              Limpar filtros
+            </Link>
+          </ListaVazia>
+        ) : (
+          <ListaVazia
+            titulo="Ainda não há movimentações"
+            explicacao="As entradas e saídas registradas aparecem aqui."
+          >
+            <Link to="/movimentacoes/nova" className="botao-primario">
+              <Icone nome="mais" />Nova movimentação
+            </Link>
+          </ListaVazia>
+        )
+      ) : (
+        <div className="cartao cartao-tabela">
+          <table>
+            <colgroup>
+              <col style={{ width: "26%" }} />
+              <col style={{ width: "12%" }} />
+              <col style={{ width: "14%" }} />
+              <col style={{ width: "17%" }} />
+              <col style={{ width: "18%" }} />
+              <col style={{ width: "13%" }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Produto</th>
+                <th scope="col">Tipo</th>
+                <th scope="col" className="numero">Quantidade</th>
+                <th scope="col">Quando</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Quem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {movimentacoes.map((m) => (
+                <tr key={m.id}>
+                  <td className="principal">{m.produtos.nome}</td>
+                  <td data-rotulo="Tipo"><TipoMovimentacao tipo={m.tipo} /></td>
+                  <td className="numero" data-rotulo="Quantidade">
+                    {quantidade(m.quantidade)} {m.produtos.unidade_medida}
+                  </td>
+                  <td data-rotulo="Quando">{dataHora(m.criado_em)}</td>
+                  <td data-rotulo="Motivo">{m.motivo ?? "Não informado"}</td>
+                  <td data-rotulo="Quem">{m.usuarios.nome}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {total > 0 && totalPaginas <= 1 && (
+        <p className="texto-suave">
           {total} {total === 1 ? "movimentação" : "movimentações"}
         </p>
       )}
-
-      {movimentacoes.length === 0 ? (
-        <p className="vazio">
-          Nenhuma movimentação {periodo === "hoje" ? "hoje" : "encontrada com esses filtros"}.
-        </p>
-      ) : (
-        <table>
-          <colgroup>
-            <col style={{ width: "18%" }} />
-            <col style={{ width: "27%" }} />
-            <col style={{ width: "12%" }} />
-            <col style={{ width: "13%" }} />
-            <col style={{ width: "18%" }} />
-            <col style={{ width: "12%" }} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Produto</th>
-              <th>Tipo</th>
-              <th className="numero">Quantidade</th>
-              <th>Motivo</th>
-              <th>Usuário</th>
-            </tr>
-          </thead>
-          <tbody>
-            {movimentacoes.map((m) => (
-              <tr key={m.id}>
-                <td data-rotulo="Data">{new Date(m.criado_em).toLocaleString("pt-BR")}</td>
-                <td data-rotulo="Produto">{m.produtos.nome}</td>
-                <td
-                  data-rotulo="Tipo"
-                  style={{ color: m.tipo === "entrada" ? "var(--accent-bg)" : "var(--danger-solid-bg)" }}
-                >
-                  {m.tipo === "entrada" ? "Entrada" : "Saída"}
-                </td>
-                <td className="numero" data-rotulo="Quantidade">
-                  <span>
-                    {m.quantidade} <span className="unidade">{m.produtos.unidade_medida}</span>
-                  </span>
-                </td>
-                <td data-rotulo="Motivo">{m.motivo ?? "—"}</td>
-                <td data-rotulo="Usuário">{m.usuarios.nome}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
       <Paginacao
         pagina={pagina}
         totalPaginas={totalPaginas}

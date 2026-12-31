@@ -1,5 +1,7 @@
 import { redirect, Form, useActionData, useNavigation } from "react-router";
 import { apiFetch } from "../lib/api-client";
+import { Aviso } from "../components/aviso";
+import { Marca } from "../components/marca";
 import { setToken } from "../lib/session";
 import type { Route } from "./+types/login";
 
@@ -22,54 +24,53 @@ export async function clientAction({ request }: Route.ClientActionArgs){
     }
 }
 
-export default function Login(){
-    const actionData = useActionData<typeof clientAction>();
-    const navigation = useNavigation();
-    const enviando = navigation.state === "submitting";
+// ilustração: a régua do sistema, com um dos produtos abaixo do mínimo
+const REGUAS = [82, 30, 66, 92, 74];
 
-    return (
-        <div style = {{ maxWidth: 360, margin: "80px auto", padding: "0 16px" }}>
-            <div className="cartao" style={{ padding: 24 }}>
-            <h1 style={{ margin: "0 0 20px", fontSize: 20 }}>Estoque</h1>
+export default function Login() {
+  const actionData = useActionData<typeof clientAction>();
+  const enviando = useNavigation().state !== "idle";
 
-            <Form method="post" className="formulario">
-
-                <div>
-                    <label htmlFor= "email">E-mail</label>
-                    <br />
-                   <input
-                   id= "email"
-                   name="email"
-                   type="email"
-                   placeholder= "digite aqui"
-                   required/>
-                </div>
-
-                <div>
-                    <label htmlFor="senha">Senha</label>
-                    <br />
-                    <input
-                    id= "senha"
-                    name="senha"
-                    type="password"
-                    placeholder= "digite aqui"
-                    required/>
-                </div>
-
-                {actionData?.erro && (
-                    <p className="erro">{actionData.erro}</p>
-                )}
-
-                <button
-                    type = "submit"
-                    disabled={enviando}
-                    className="botao-primario"
-                    style={{ marginTop: 20, width: "100%", justifyContent: "center" }}
-                >
-                    {enviando ? "Entrando..." : "Entrar"}
-                </button>
-            </Form>
+  return (
+    <div className="login">
+      <div className="login-painel">
+        <Marca />
+        <div className="login-reguas" aria-hidden="true">
+          {REGUAS.map((nivel) => (
+            <div key={nivel}>
+              <span className={nivel < 50 ? "baixo" : undefined} style={{ width: `${nivel}%` }} />
             </div>
-            </div>
-    );
+          ))}
+        </div>
+      </div>
+
+      <main>
+        <Form method="post" className="formulario">
+          <h1>Entrar no estoque</h1>
+
+          <div className="campo">
+            <label htmlFor="email">E-mail</label>
+            <input id="email" name="email" type="email" autoComplete="username" required />
+          </div>
+
+          <div className="campo">
+            <label htmlFor="senha">Senha</label>
+            <input
+              id="senha"
+              name="senha"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </div>
+
+          {actionData?.erro && <Aviso tipo="erro">{actionData.erro}</Aviso>}
+
+          <button type="submit" disabled={enviando} className="botao-primario">
+            {enviando ? "Entrando..." : "Entrar"}
+          </button>
+        </Form>
+      </main>
+    </div>
+  );
 }

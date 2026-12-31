@@ -1,5 +1,8 @@
 import { Link, useLoaderData, useActionData, Form } from "react-router";
 import { apiFetch } from "../../lib/api-client";
+import { Aviso } from "../../components/aviso";
+import { Icone } from "../../components/icone";
+import { ListaVazia } from "../../components/lista-vazia";
 import type { Route } from "./+types/excluidos";
 
 interface Produto {
@@ -30,54 +33,60 @@ export default function ProdutosExcluidos() {
   const actionData = useActionData<typeof clientAction>();
 
   return (
-    <div>
+    <div className="pagina">
       <div className="cabecalho-pagina">
         <h1>Produtos excluídos</h1>
-
-        <Link to="/produtos" className="link-acao">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 12H5M12 19l-7-7 7-7" />
-          </svg>
-          voltar
+        <Link to="/produtos" className="botao-secundario">
+          <Icone nome="voltar" />Voltar para produtos
         </Link>
       </div>
 
-      {actionData?.erro && <p className="erro">{actionData.erro}</p>}
+      {actionData?.erro && <Aviso tipo="erro">{actionData.erro}</Aviso>}
 
       {produtos.length === 0 ? (
-        <p className="vazio">Nenhum produto excluído.</p>
+        <ListaVazia titulo="Nenhum produto excluído" />
       ) : (
-        <table>
-          <colgroup>
-            <col style={{ width: "45%" }} />
-            <col style={{ width: "40%" }} />
-            <col style={{ width: "15%" }} />
-          </colgroup>
-
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Categoria</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {produtos.map((p) => (
-              <tr key={p.id}>
-                <td className="principal">{p.nome}</td>
-                <td data-rotulo="Categoria">{p.categorias?.nome ?? "—"}</td>
-                <td className="acoes">
-                  <div>
-                    <Form method="post">
-                      <input type="hidden" name="id" value={p.id} />
-                      <button type="submit" className="botao-secundario">reativar</button>
-                    </Form>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <p className="texto-suave">O histórico deles continua guardado. Reative para voltar a movimentar.</p>
+          <div className="cartao cartao-tabela">
+            <table>
+              <colgroup>
+                <col style={{ width: "42%" }} />
+                <col style={{ width: "38%" }} />
+                <col style={{ width: "20%" }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Produto</th>
+                  <th scope="col">Categoria</th>
+                  <th scope="col" className="numero">Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {produtos.map((p) => (
+                  <tr key={p.id}>
+                    <td className="principal">{p.nome}</td>
+                    <td data-rotulo="Categoria">{p.categorias?.nome ?? "Sem categoria"}</td>
+                    <td className="acoes">
+                      <div>
+                        <Form method="post">
+                          <input type="hidden" name="id" value={p.id} />
+                          <button
+                            type="submit"
+                            className="botao-secundario"
+                            aria-label={`Reativar ${p.nome}`}
+                          >
+                            Reativar
+                          </button>
+                        </Form>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

@@ -1,7 +1,12 @@
+import { useEffect, useRef } from "react";
 import { useLoaderData, useActionData, useNavigation, Form, Link } from "react-router";
 import { apiFetch } from "../../lib/api-client";
 import type { Route } from "./+types/lista";
 import { getUsuarioId } from "../../lib/session";
+import { Aviso } from "../../components/aviso";
+import { DialogoExclusao } from "../../components/dialogo-exclusao";
+import { Icone } from "../../components/icone";
+import { ListaVazia } from "../../components/lista-vazia";
 import { Paginacao } from "../../components/paginacao";
 
 interface Usuario {
@@ -24,189 +29,143 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs){
 }
 
 export async function clientAction({ request }: Route.ClientActionArgs) {
-    const formData = await request.formData();
+  const formData = await request.formData();
+  const intent = formData.get("intent");
 
-    try {
-
-         if (formData.get("intent") === "excluir") {
-            await apiFetch(`/usuarios/${formData.get("id")}`, { method: "DELETE" });
-            return { ok: true };
-        } 
-
-        await apiFetch("/usuarios", {
-            method: "POST",
-            body: JSON.stringify({
-                nome: formData.get("nome"),
-                email: formData.get("email"),
-                senha: formData.get("senha"),
-            }),
-        });
-        
-        return { ok: true};
-
-    }catch (erro){
-        return { erro: erro instanceof Error ? erro.message : "Erro"};
+  try {
+    if (intent === "excluir") {
+      await apiFetch(`/usuarios/${formData.get("id")}`, { method: "DELETE" });
+      return { ok: true };
     }
+
+    const nome = formData.get("nome") as string;
+    await apiFetch("/usuarios", {
+      method: "POST",
+      body: JSON.stringify({ nome, email: formData.get("email"), senha: formData.get("senha") }),
+    });
+    return { criado: nome };
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : "Erro na operação";
+    // cada erro aparece junto da ação que falhou: na lista ou no cadastro
+    return intent === "excluir" ? { erroExclusao: mensagem } : { erroCadastro: mensagem };
+  }
 }
 
-    export default function ListaUsuarios() {
-    const { usuarios, total, pagina, totalPaginas } = useLoaderData<typeof clientLoader>();
-    const actionData = useActionData<typeof clientAction>();
-    const navigation = useNavigation();
-    const enviando = navigation.state === "submitting";
-    const usuarioLogadoId = getUsuarioId();
+export default function ListaUsuarios() {
+  const { usuarios, total, pagina, totalPaginas } = useLoaderData<typeof clientLoader>();
+  const actionData = useActionData<typeof clientAction>();
+  const enviando = useNavigation().state !== "idle";
+  const usuarioLogadoId = getUsuarioId();
+  const cadastroRef = useRef<HTMLFormElement>(null);
 
-    return (
-        <div>
+  useEffect(() => {
+    if (actionData?.criado) cadastroRef.current?.reset();
+  }, [actionData]);
 
-        <div className="cabecalho-pagina">
-            <h1>Usuários</h1>
-        </div>
+  return (
+    <div className="pagina">
+      <h1>Usuários</h1>
 
-        <div className="cartao">
-        <Form method="post" key={total} className="formulario">
-            <div>
-            <label htmlFor="nome">Nome:</label><br />
-            <input
-                id="nome"
-                name="nome"
-                type="text"
-                placeholder="nome"
-            required />
-            </div>
+      {actionData?.erroExclusao && <Aviso tipo="erro">{actionData.erroExclusao}</Aviso>}
 
-            <div>
-            <label htmlFor="email">E-mail:</label><br />
-            <input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="email@exemplo.com"
-                required />
-            </div>
-
-            <div>
-            <label htmlFor="senha">Senha:</label><br />
-            <input
-                id="senha"
-                name="senha"
-                type="password"
-                placeholder="mínimo 6 caracteres"
-                minLength={6}
-                required />
-            </div>
-
-            {actionData?.erro && <p className="erro">{actionData.erro}</p>}
-
-            <div className="acoes-formulario">
-            <button type="submit" disabled={enviando} className="botao-primario">
-            {enviando ? "Criando..." : "Criar usuário"}
-            </button>
-            </div>
-        </Form>
-        </div>
-
+      <div className="lado-a-lado">
+        <div className="pagina principal-lado">
+          <section className="cartao cartao-tabela">
             <div className="cabecalho-secao">
-                <h2>Usuários ativos</h2>
-                <Link to="/usuarios/excluidos" className="link-acao" title="Ver usuários excluídos">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                    <path d="M3 3v5h5" />
-                    </svg>
-                    Excluídos
-                </Link>
-                </div>
+              <h2>{total === 1 ? "1 usuário ativo" : `${total} usuários ativos`}</h2>
+              <Link to="/usuarios/excluidos" className="link">Ver excluídos</Link>
+            </div>
 
-        {usuarios.length === 0 ? (
-        <p className="vazio">Nenhum usuário ativo.</p>
-        ) : (
-        <table>
-            <colgroup>
-                <col style={{ width: "40%" }} />
-                <col style={{ width: "45%" }} />
-                <col style={{ width: "15%" }} />
-            </colgroup>
+            {usuarios.length === 0 ? (
+              <ListaVazia titulo="Nenhum usuário ativo" />
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Nome</th>
+                    <th scope="col">E-mail</th>
+                    <th scope="col" className="numero">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usuarios.map((u) => {
+                    const ehVoce = u.id === usuarioLogadoId;
+                    const rotuloSenha = ehVoce
+                      ? "Alterar minha senha"
+                      : `Redefinir senha de ${u.nome}`;
+                    return (
+                      <tr key={u.id}>
+                        <td className="principal">
+                          {u.nome}
+                          {ehVoce && <span className="detalhe">Você</span>}
+                        </td>
+                        <td data-rotulo="E-mail">{u.email}</td>
+                        <td className="acoes">
+                          <div>
+                            <Link
+                              to={ehVoce ? "/minha-senha" : `/usuarios/${u.id}/senha`}
+                              className="botao-icone"
+                              title={rotuloSenha}
+                              aria-label={rotuloSenha}
+                            >
+                              <Icone nome="senha" />
+                            </Link>
+                            {!ehVoce && (
+                              <DialogoExclusao
+                                id={u.id}
+                                rotulo={`Remover acesso de ${u.nome}`}
+                                titulo={`Remover o acesso de ${u.nome}?`}
+                                consequencia="A pessoa deixa de entrar no sistema. Você pode reativá-la em Usuários excluídos."
+                                confirmar="Remover acesso"
+                              />
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
 
-            <thead>
-            <tr>
-                <th>Nome</th>
-                <th>E-mail</th>
-                <th></th>
-            </tr>
+          <Paginacao pagina={pagina} totalPaginas={totalPaginas} total={total} rotulo="usuários" />
+        </div>
 
-            </thead>
-            <tbody>
-            {usuarios.map((u) => (
-                <tr key={u.id}>
-                <td className="principal">{u.nome}</td>
-                <td data-rotulo="E-mail">{u.email}</td>
-               <td className="acoes">
-                 <div>
-    {u.id === usuarioLogadoId ? (
-      <Link
-        to="/minha-senha"
-        title="Alterar minha senha"
-        aria-label="Alterar minha senha"
-        style={{ color: "var(--text-muted)", display: "inline-flex", alignItems: "center", padding: 6 }}
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="4" y="10" width="16" height="11" rx="2" />
-          <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-        </svg>
-      </Link>
-    ) : (
-      <>
-        <Link
-          to={`/usuarios/${u.id}/senha`}
-          title="Redefinir senha"
-          aria-label="Redefinir senha"
-          style={{ color: "var(--text-muted)", display: "inline-flex", alignItems: "center", padding: 6 }}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="4" y="10" width="16" height="11" rx="2" />
-            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-          </svg>
-        </Link>
+        <Form method="post" ref={cadastroRef} className="cartao formulario apoio-lado">
+          <h2>Novo usuário</h2>
+          <div className="campo">
+            <label htmlFor="nome">Nome</label>
+            <input id="nome" name="nome" type="text" autoComplete="off" required />
+          </div>
+          <div className="campo">
+            <label htmlFor="email">E-mail</label>
+            <input id="email" name="email" type="email" autoComplete="off" required />
+          </div>
+          <div className="campo">
+            <label htmlFor="senha">Senha</label>
+            <input
+              id="senha"
+              name="senha"
+              type="password"
+              autoComplete="new-password"
+              minLength={6}
+              aria-describedby="senha_dica"
+              required
+            />
+            <span id="senha_dica" className="dica">Mínimo de 6 caracteres.</span>
+          </div>
 
-        <Form
-          method="post"
-          onSubmit={(e) => {
-            if (!confirm(`Remover o acesso de "${u.nome}"?`)) e.preventDefault();
-          }}
-        >
-          <input type="hidden" name="intent" value="excluir" />
-          <input type="hidden" name="id" value={u.id} />
-          <button
-            type="submit"
-            title="Excluir"
-            aria-label="Excluir"
-            style={{
-              background: "transparent",
-              border: "none",
-              padding: 6,
-              color: "var(--danger-solid-bg)",
-              display: "flex",
-              alignItems: "center",
-              cursor: "pointer",
-            }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14z" />
-              <path d="M10 11v6M14 11v6" />
-            </svg>
+          {actionData?.erroCadastro && <Aviso tipo="erro">{actionData.erroCadastro}</Aviso>}
+          {actionData?.criado && (
+            <Aviso tipo="sucesso">{actionData.criado} já pode entrar no sistema.</Aviso>
+          )}
+
+          <button type="submit" disabled={enviando} className="botao-primario">
+            {enviando ? "Criando..." : "Criar usuário"}
           </button>
         </Form>
-      </>
-    )}
-  </div>
-        </td>
-                </tr>
-            ))}
-            </tbody>
-        </table>
-        )}
-
-        <Paginacao pagina={pagina} totalPaginas={totalPaginas} total={total} rotulo="usuários" />
-        </div>
-    );
-    }
+      </div>
+    </div>
+  );
+}

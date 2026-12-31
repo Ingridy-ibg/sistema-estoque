@@ -48,10 +48,8 @@ export default function EditarProduto() {
   const actionData = useActionData<typeof clientAction>();
 
   return (
-    <div>
-      <div className="cabecalho-pagina">
-        <h1>Editar produto</h1>
-      </div>
+    <div className="pagina">
+      <h1>Editar produto</h1>
       <ProdutoForm categorias={categorias} produto={produto} erro={actionData?.erro} />
     </div>
   );

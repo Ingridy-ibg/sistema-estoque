@@ -1,5 +1,8 @@
 import { Link, useLoaderData, useActionData, Form } from "react-router";
 import { apiFetch } from "../../lib/api-client";
+import { Aviso } from "../../components/aviso";
+import { Icone } from "../../components/icone";
+import { ListaVazia } from "../../components/lista-vazia";
 import type { Route } from "./+types/excluidos";
 
 interface Usuario {
@@ -29,55 +32,60 @@ export default function UsuariosExcluidos() {
   const actionData = useActionData<typeof clientAction>();
 
   return (
-    
-    <div>
+    <div className="pagina">
       <div className="cabecalho-pagina">
         <h1>Usuários excluídos</h1>
-
-        <Link to="/usuarios" className="link-acao">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 12H5M12 19l-7-7 7-7" />
-          </svg>
-          voltar
+        <Link to="/usuarios" className="botao-secundario">
+          <Icone nome="voltar" />Voltar para usuários
         </Link>
       </div>
 
-      {actionData?.erro && <p className="erro">{actionData.erro}</p>}
+      {actionData?.erro && <Aviso tipo="erro">{actionData.erro}</Aviso>}
 
       {usuarios.length === 0 ? (
-        <p className="vazio">Nenhum usuário excluído.</p>
+        <ListaVazia titulo="Nenhum usuário excluído" />
       ) : (
-        <table>
-          <colgroup>
-            <col style={{ width: "40%" }} />
-            <col style={{ width: "45%" }} />
-            <col style={{ width: "15%" }} />
-          </colgroup>
-
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>E-mail</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {usuarios.map((u) => (
-            <tr key={u.id}>
-                <td className="principal">{u.nome}</td>
-                <td data-rotulo="E-mail">{u.email}</td>
-                <td className="acoes">
-                  <div>
-                    <Form method="post">
-                      <input type="hidden" name="id" value={u.id} />
-                      <button type="submit" className="botao-secundario">reativar</button>
-                    </Form>
-                  </div>
-                </td>
-            </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <p className="texto-suave">Eles não conseguem entrar no sistema. Reative para devolver o acesso.</p>
+          <div className="cartao cartao-tabela">
+            <table>
+              <colgroup>
+                <col style={{ width: "42%" }} />
+                <col style={{ width: "38%" }} />
+                <col style={{ width: "20%" }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Nome</th>
+                  <th scope="col">E-mail</th>
+                  <th scope="col" className="numero">Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {usuarios.map((u) => (
+                  <tr key={u.id}>
+                    <td className="principal">{u.nome}</td>
+                    <td data-rotulo="E-mail">{u.email}</td>
+                    <td className="acoes">
+                      <div>
+                        <Form method="post">
+                          <input type="hidden" name="id" value={u.id} />
+                          <button
+                            type="submit"
+                            className="botao-secundario"
+                            aria-label={`Reativar ${u.nome}`}
+                          >
+                            Reativar
+                          </button>
+                        </Form>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );
